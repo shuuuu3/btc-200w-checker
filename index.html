@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BTC 200週線チェッカー</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a0a0a;
+    color: #e0e0e0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  h1 {
+    font-size: 1.4rem;
+    font-weight: 500;
+    color: #888;
+    margin-bottom: 48px;
+    letter-spacing: 0.05em;
+  }
+  .card {
+    text-align: center;
+    max-width: 480px;
+    width: 100%;
+  }
+  .item {
+    margin-bottom: 36px;
+  }
+  .label {
+    font-size: 0.9rem;
+    color: #666;
+    margin-bottom: 8px;
+    letter-spacing: 0.08em;
+  }
+  .value {
+    font-size: 2.8rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .value.small {
+    font-size: 2.2rem;
+  }
+  .pct {
+    color: #4ade80;
+  }
+  .pct.neg {
+    color: #f87171;
+  }
+  #status {
+    font-size: 1.2rem;
+    color: #888;
+  }
+  .error {
+    color: #f87171;
+  }
+</style>
+</head>
+<body>
+  <h1>BTC 200週線チェッカー</h1>
+  <div class="card">
+    <div id="status">読み込み中...</div>
+    <div id="content" style="display:none">
+      <div class="item">
+        <div class="label">現在価格</div>
+        <div class="value" id="price">—</div>
+      </div>
+      <div class="item">
+        <div class="label">200週移動平均</div>
+        <div class="value" id="ma">—</div>
+      </div>
+      <div class="item">
+        <div class="label">乖離率</div>
+        <div class="value small pct" id="dist">—</div>
+      </div>
+      <div class="item">
+        <div class="label">最悪目安</div>
+        <div class="value small" id="worst">—</div>
+      </div>
+    </div>
+  </div>
+<script>
+(async () => {
+  const status = document.getElementById('status');
+  const content = document.getElementById('content');
+  try {
+    const res = await fetch('https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1w&limit=210');
+    if (!res.ok) throw new Error('API error');
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length < 200) throw new Error('データ不足');
+
+    const closes = data.map(k => parseFloat(k[4]));
+    const recent = closes.slice(-200);
+    const ma = recent.reduce((a, b) => a + b, 0) / 200;
+    const price = closes[closes.length - 1];
+    const dist = ((price / ma) - 1) * 100;
+    const worst = ma * 0.643;
+
+    const fmt = n => n.toLocaleString('en-US', { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+
+    document.getElementById('price').textContent = '$' + fmt(price);
+    document.getElementById('ma').textContent = '$' + fmt(ma);
+    const distEl = document.getElementById('dist');
+    distEl.textContent = (dist >= 0 ? '+' : '') + dist.toFixed(1) + '%';
+    distEl.classList.toggle('neg', dist < 0);
+    document.getElementById('worst').textContent = '$' + fmt(worst);
+
+    status.style.display = 'none';
+    content.style.display = 'block';
+  } catch (e) {
+    status.textContent = '取得に失敗しました';
+    status.classList.add('error');
+  }
+})();
+</script>
+</body>
+</html>
